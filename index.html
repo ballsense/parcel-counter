@@ -78,6 +78,7 @@ input,select{font:16px "IBM Plex Sans Thai",sans-serif;color:var(--ink);backgrou
 .head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .head select{width:auto;flex:1 1 180px;max-width:260px}
 .rep pre{margin:0 0 12px;background:var(--soft);border-radius:10px;padding:12px;font:500 14px/1.6 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;user-select:text;-webkit-user-select:text}
+.rep pre:empty::before{content:"ยังไม่มีเลขแทร็กกิ้ง";color:var(--mute);font-family:"IBM Plex Sans Thai",sans-serif}
 .list{list-style:none;margin:10px 0 0;padding:0;max-height:min(56vh,520px);overflow:auto;border-top:2px solid var(--line)}
 .list li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
 .list .n{font:600 16px Kanit,sans-serif;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -157,8 +158,7 @@ input,select{font:16px "IBM Plex Sans Thai",sans-serif;color:var(--ink);backgrou
       <div class="head"><h2>รายงาน</h2><select id="sDay" aria-label="เลือกวันที่"></select></div>
       <pre id="pRep"></pre>
       <div class="row">
-        <button class="btn pri" id="bCopy" type="button">คัดลอกรายงาน</button>
-        <button class="btn" id="bCopyList" type="button">คัดลอกเฉพาะเลขแทร็กกิ้ง</button>
+        <button class="btn pri" id="bCopy" type="button">คัดลอกเลขแทร็กกิ้ง</button>
       </div>
     </div>
 
@@ -489,11 +489,8 @@ $('fMan').addEventListener('submit', e => {
 /* ---------- report, list, settings ---------- */
 let viewSel = 'today';
 const viewKey = () => viewSel === 'today' ? dk() : viewSel;
-const repText = (k, listOnly) => {
-  const a = st.days[k] || [];
-  if (listOnly) return a.map(x => x.c).join('\n');
-  return 'รายงานพัสดุ วันที่ ' + fDate(k) + '\nจำนวน ' + a.length + ' ชิ้น' + (a.length ? '\n\n' + a.map((x, i) => (i + 1) + '. ' + x.c).join('\n') : '');
-};
+// what gets copied: tracking numbers only, one per line, in scan order
+const repText = k => (st.days[k] || []).map(x => x.c).join('\n');
 const render = () => {
   const today = dk(), k = viewKey(), a = st.days[k] || [], n = (st.days[today] || []).length;
   $('today').textContent = fLong(today);
@@ -554,14 +551,13 @@ const copy = async t => {
   const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
   document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
 };
-const doCopy = async listOnly => {
+const doCopy = async () => {
   const k = viewKey(), n = (st.days[k] || []).length;
   if (!n) { toast('ยังไม่มีรายการให้คัดลอก'); return; }
-  if (await copy(repText(k, listOnly))) toast(listOnly ? 'คัดลอกเลขแทร็กกิ้ง ' + n + ' รายการแล้ว' : 'คัดลอกรายงาน ' + n + ' ชิ้นแล้ว');
-  else { toast('คัดลอกอัตโนมัติไม่ได้ — กดค้างที่ข้อความรายงานเพื่อคัดลอก'); const r = document.createRange(); r.selectNodeContents($('pRep')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  if (await copy(repText(k))) toast('คัดลอกเลขแทร็กกิ้ง ' + n + ' รายการแล้ว');
+  else { toast('คัดลอกอัตโนมัติไม่ได้ — กดค้างที่รายการเลขเพื่อคัดลอก'); const r = document.createRange(); r.selectNodeContents($('pRep')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
 };
-$('bCopy').addEventListener('click', () => doCopy(false));
-$('bCopyList').addEventListener('click', () => doCopy(true));
+$('bCopy').addEventListener('click', doCopy);
 
 $('iPre').value = st.set.pre; $('cSnd').checked = st.set.snd; $('cVib').checked = st.set.vib;
 $('iPre').addEventListener('input', e => { st.set.pre = e.target.value; save(); });
